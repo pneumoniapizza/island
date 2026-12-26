@@ -53,7 +53,7 @@ Adding a feature: put its logic in `services/`, its UI in a new `views/XView.qml
 Add the flake (files must be tracked by git for flakes to see them):
 
 ```nix
-inputs.island.url = "github:h4shcore/island";        # or "path:/home/you/Projects/island"
+inputs.island.url = "github:pneumoniapizza/island";        # or "path:/home/you/Projects/island"
 inputs.island.inputs.nixpkgs.follows = "nixpkgs";
 ```
 
