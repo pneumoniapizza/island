@@ -17,7 +17,12 @@ Singleton {
     // ":smile" / ":smile:" searches emoji + symbols instead of apps (":" alone = recents)
     readonly property bool emojiMode: query.startsWith(":")
 
+    readonly property bool commandMode: query.startsWith(">")
+    readonly property bool calcMode: query.startsWith("=")
+
     readonly property var results: {
+        if (commandMode) return Commands.find(query.slice(1))
+        if (calcMode) return Commands.calc(query.slice(1))
         if (emojiMode) {
             const t = query.slice(1).replace(/:\s*$/, "").trim()
             const list = t === "" ? Emoji.recentList().slice(0, Config.launcherMaxResults) : Emoji.find(t, Config.launcherMaxResults)
@@ -89,6 +94,8 @@ Singleton {
     function launch(e) {
         if (!e) return
         if (emojiMode) { Emoji.pick(e); return }
+        if (e.kind === "cmd") { e.run(e.arg); return }
+        if (e.kind === "calc") { Quickshell.execDetached(["wl-copy", "--", e.name]); return }
         const c = Object.assign({}, counts)
         c[e.id] = (c[e.id] || 0) + 1
         counts = c

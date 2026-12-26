@@ -188,8 +188,15 @@ View {
                 Behavior on scale { SpringAnimation { spring: 7.5; damping: 0.5; epsilon: 0.002 } }
                 IconImage {
                     anchors.fill: parent
-                    visible: !Apps.emojiMode
-                    source: Apps.emojiMode ? "" : Quickshell.iconPath(row.modelData.icon, "application-x-executable")
+                    visible: !Apps.emojiMode && !row.modelData.kind
+                    source: Apps.emojiMode || row.modelData.kind ? "" : Quickshell.iconPath(row.modelData.icon, "application-x-executable")
+                }
+                Icon {
+                    anchors.centerIn: parent
+                    visible: !!row.modelData.kind
+                    name: row.modelData.sym || ""
+                    size: 26
+                    color: Theme.primary
                 }
                 Text {
                     anchors.centerIn: parent
@@ -211,7 +218,7 @@ View {
                 Txt {
                     width: parent.width
                     visible: text !== ""
-                    text: Apps.emojiMode ? (row.modelData.sub || "") : (row.modelData.genericName || row.modelData.comment || "")
+                    text: Apps.emojiMode ? (row.modelData.sub || "") : (row.modelData.kind ? row.modelData.sub : (row.modelData.genericName || row.modelData.comment || ""))
                     font.pixelSize: 11
                     color: Theme.fgDim
                 }
@@ -221,7 +228,7 @@ View {
                 anchors.right: parent.right
                 anchors.rightMargin: row.sel ? 14 : 20
                 anchors.verticalCenter: parent.verticalCenter
-                name: Apps.emojiMode ? "content_copy" : "keyboard_return"
+                name: Apps.emojiMode || row.modelData.kind === "calc" ? "content_copy" : "keyboard_return"
                 size: 18
                 color: Theme.fgDim
                 opacity: row.sel ? 1 : 0
@@ -251,8 +258,9 @@ View {
     function launchSelected() {
         const e = Apps.results[Apps.selected]
         if (!e) return
-        Apps.launch(e)
+        // close first: a command may open another page
         island.closeIsland()
+        Apps.launch(e)
     }
 
     // ---- launcher keys (insert mode behaves like a normal search box) ----

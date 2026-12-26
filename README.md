@@ -7,7 +7,7 @@ It lives at the top of the screen and grows into whatever you need:
 - **Control center**: Wi-Fi / Bluetooth / Focus / Awake tiles, sound + display sliders, notification history
 - **Polkit agent**: password prompts appear in the island (`Enter` submit, `Esc` cancel, `Tab` switch user). Needs Quickshell 0.3+ built with Polkit support, and no other polkit agent running
 - **Power menu**: lock, log out, sleep, restart, shut down (with confirmation)
-- **Launcher**: fuzzy app search with usage ranking
+- **Launcher**: fuzzy app search with usage ranking, `>` commands (`>wallpaper`, `>timer 25m`), `=` calculator (`=12*7`, `Enter` copies)
 - **Clipboard**: searchable history (cliphist)
 - **Emoji + symbols**: searchable picker with categories, recents, and math / arrows / currency / Greek
 - **Calendar**: month view with week numbers, day-of-year and "in N days"
