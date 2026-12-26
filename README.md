@@ -5,6 +5,7 @@ It lives at the top of the screen and grows into whatever you need:
 
 - **Island**: clock + battery icon, now playing, track-change peek, volume / brightness OSD, notifications
 - **Control center**: Wi-Fi / Bluetooth / Focus / Awake tiles, sound + display sliders, notification history
+- **Polkit agent**: password prompts appear in the island (`Enter` submit, `Esc` cancel, `Tab` switch user). Needs Quickshell 0.3+ built with Polkit support, and no other polkit agent running
 - **Power menu**: lock, log out, sleep, restart, shut down (with confirmation)
 - **Launcher**: fuzzy app search with usage ranking
 - **Clipboard**: searchable history (cliphist)

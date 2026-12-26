@@ -15,6 +15,7 @@ in
 
     # things the shell talks to
     services.upower.enable = lib.mkDefault true;
+    security.polkit.enable = lib.mkDefault true;
     services.udev.packages = [ pkgs.brightnessctl ];   # brightness without root
 
     warnings =

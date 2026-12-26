@@ -29,6 +29,7 @@ PanelWindow {
         player: { w: 460, h: 192 },
         center: { w: 460, h: 508 },
         power:  { w: 560, h: 140 },
+        polkit: { w: 440, h: 156 },
         // pages that size themselves
         walls:     { w: wallpaperView.wantW, h: wallpaperView.wantH },
         launcher:  { w: launcherView.wantW,  h: launcherView.wantH },
@@ -59,9 +60,9 @@ PanelWindow {
     exclusionMode: ExclusionMode.Normal
     exclusiveZone: Math.max(0, topGap + sizes.idle.h + Config.windowGap)
     // Top sits below fullscreen windows (the bar hides with them); Overlay only while something is actually showing
-    WlrLayershell.layer: (expanded || (!fsActive && (osdOn || notifOn || peekOn || Countdown.ringing))) ? WlrLayer.Overlay : WlrLayer.Top
+    WlrLayershell.layer: (mode === "polkit" || expanded || (!fsActive && (osdOn || notifOn || peekOn || Countdown.ringing))) ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.namespace: "island"
-    WlrLayershell.keyboardFocus: (root.mode === "launcher" || root.mode === "walls" || root.mode === "clipboard" || root.mode === "power" || root.mode === "timer" || root.mode === "emoji" || root.mode === "calendar" || root.mode === "sysmon" || centerView.typing) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: (root.mode === "polkit" || root.mode === "launcher" || root.mode === "walls" || root.mode === "clipboard" || root.mode === "power" || root.mode === "timer" || root.mode === "emoji" || root.mode === "calendar" || root.mode === "sysmon" || centerView.typing) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     mask: Region { item: pill }
 
     // ---- state ----
@@ -79,11 +80,12 @@ PanelWindow {
 
     // directional transition state between sibling expanded pages (-1 = left, 0 = vertical, 1 = right)
     readonly property var modeSlots: ({
-        launcher: 1, clipboard: 2, emoji: 3, calendar: 4, timer: 5, hub: 6, player: 6, tray: 7, center: 8, walls: 9, power: 10, sysmon: 11
+        launcher: 1, clipboard: 2, emoji: 3, calendar: 4, timer: 5, hub: 6, player: 6, tray: 7, center: 8, walls: 9, power: 10, sysmon: 11, polkit: 12
     })
     property int _lastSlot: 0
     property int navDir: 0
     function _resolveMode() {
+        if (Auth.active) return "polkit"   // above everything, fullscreen included
         if (expanded && page === "launcher") return "launcher"
         if (expanded && page === "clipboard") return "clipboard"
         if (expanded && page === "power") return "power"
@@ -175,6 +177,7 @@ PanelWindow {
     onModeChanged: {
         if (mode === "center") Controls.refresh()
         vimReset()
+        if (mode === "polkit") polkitView.shown()
         if (mode === "launcher") launcherView.shown()
         if (mode === "clipboard") clipboardView.shown()
         if (mode === "power") powerView.shown()
@@ -324,7 +327,7 @@ PanelWindow {
 
         // scroll down = control center, scroll up = back (wallpaper page scrolls its own list)
         WheelHandler {
-            onWheel: e => { if (root.expanded && !root.notifOn && !root.modal && !(root.mode === "center" && root.overSlider)) root.page = e.angleDelta.y < 0 ? "center" : "main" }
+            onWheel: e => { if (root.expanded && root.mode !== "polkit" && !root.notifOn && !root.modal && !(root.mode === "center" && root.overSlider)) root.page = e.angleDelta.y < 0 ? "center" : "main" }
         }
 
         // ===== views (one file each in views/) =====
@@ -341,6 +344,7 @@ PanelWindow {
         LauncherView  { id: launcherView;  island: root }
         ClipboardView { id: clipboardView; island: root }
         PowerView     { id: powerView;     island: root }
+        PolkitView    { id: polkitView;    island: root }
         EmojiView     { id: emojiView;     island: root }
         CalendarView  { id: calendarView;  island: root }
         SysView       { id: sysView;       island: root }
