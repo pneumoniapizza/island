@@ -15,12 +15,16 @@ Singleton {
     property string query: ""
     property int selected: 0
     property var items: []          // { id, raw, text, image, sub }
+    property var thumbs: ({})       // id -> decoded image file
+
+    // decoded images live in the runtime dir: private, and gone after logout
+    readonly property string thumbDir: Quickshell.env("XDG_RUNTIME_DIR") + "/island-clip"
 
     readonly property var results: {
         const words = query.trim().toLowerCase().split(/\s+/).filter(w => w.length > 0)
         if (words.length === 0) return items
         return items.filter(it => {
-            const t = it.text.toLowerCase()
+            const t = (it.text + (it.image ? " " + it.sub : "")).toLowerCase()
             return words.every(w => t.includes(w))
         })
     }
@@ -50,11 +54,34 @@ Singleton {
                     })
                 }
                 root.items = out
+                root._decode()
                 if (root.selected >= root.results.length) root.selected = Math.max(0, root.results.length - 1)
             }
         }
     }
     function refresh() { if (!lister.running) lister.running = true }
+
+    // ---- thumbnails: decode each image entry once, print the ids that worked ----
+    Process {
+        id: decoder
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const map = {}
+                for (const id of text.split("\n")) if (id !== "") map[id] = "file://" + root.thumbDir + "/" + id
+                root.thumbs = map
+            }
+        }
+    }
+    function _decode() {
+        const ids = items.filter(it => it.image).map(it => it.id)
+        if (ids.length === 0 || decoder.running) return
+        decoder.command = ["sh", "-c",
+            "umask 077; d=$1; shift; mkdir -p \"$d\"; for i; do "
+            + "[ -s \"$d/$i\" ] || cliphist decode \"$i\" > \"$d/$i\"; "
+            + "[ -s \"$d/$i\" ] && echo \"$i\"; done",
+            "sh", thumbDir].concat(ids)
+        decoder.running = true
+    }
 
     // ---- actions ----
     function copy(it) {
@@ -75,7 +102,8 @@ Singleton {
     function wipe() {
         items = []
         selected = 0
-        wiper.command = ["cliphist", "wipe"]
+        thumbs = ({})
+        wiper.command = ["sh", "-c", "rm -rf -- \"$1\"; cliphist wipe", "sh", thumbDir]
         wiper.running = true
     }
 

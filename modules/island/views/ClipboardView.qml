@@ -182,12 +182,29 @@ View {
                 id: appIcon
                 x: 10
                 anchors.verticalCenter: parent.verticalCenter
-                width: 34; height: 34; radius: 17
+                readonly property string thumb: row.modelData.image ? (Clip.thumbs[row.modelData.id] || "") : ""
+                width: thumb !== "" ? 64 : 34
+                height: thumb !== "" ? 40 : 34
+                radius: thumb !== "" ? 10 : 17
                 color: row.sel ? Theme.primary : Theme.surfaceHi
                 scale: row.sel ? 1.06 : 1.0
                 Behavior on color { ColorAnimation { duration: 110 } }
                 Behavior on scale { SpringAnimation { spring: 7.5; damping: 0.5; epsilon: 0.002 } }
+                ClippingRectangle {
+                    anchors.fill: parent
+                    radius: appIcon.radius
+                    color: "transparent"
+                    visible: appIcon.thumb !== ""
+                    Image {
+                        anchors.fill: parent
+                        source: appIcon.thumb
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        sourceSize.width: 160
+                    }
+                }
                 Icon {
+                    visible: appIcon.thumb === ""
                     anchors.centerIn: parent
                     name: row.modelData.image ? "image" : "notes"
                     size: 18
