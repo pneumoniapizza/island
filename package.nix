@@ -13,6 +13,7 @@
 , cliphist
 , wl-clipboard
 , matugen
+, curl
   # extra tools on the shell's PATH, e.g. the wallpaper setter: [ pkgs.swww ]
 , extraRuntimeDeps ? [ ]
   # bake a settings.json into the wrapper (ISLAND_SETTINGS still wins at runtime)
