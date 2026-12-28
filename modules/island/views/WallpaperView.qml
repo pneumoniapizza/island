@@ -29,7 +29,7 @@ View {
     property int wallPos: 0
     property bool wallTune: false      // matugen colour panel open
     readonly property int wallCycles: 400
-    readonly property int wallCount: Wallpapers.files.length
+    readonly property int wallCount: Wallpapers.items.length
     readonly property bool wallLoop: Config.wallpaperLoop && wallCount > wallVisible
     readonly property int wallSel: wallCount > 0 ? ((wallPos % wallCount) + wallCount) % wallCount : 0
 
@@ -44,7 +44,7 @@ View {
     }
     Connections {
         target: Wallpapers
-        function onFilesChanged() { if (island.mode === "walls") view.initWalls() }
+        function onItemsChanged() { if (island.mode === "walls") view.initWalls() }
     }
     active: island.mode === "walls"
     dims: island.sizes.walls
@@ -78,6 +78,35 @@ View {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             spacing: 6
+
+            // search box (online only)
+            Rectangle {
+                visible: Wallpapers.online
+                width: 170; height: 34; radius: 17
+                anchors.verticalCenter: parent.verticalCenter
+                color: Theme.surfaceHi
+                TextInput {
+                    id: searchBox
+                    anchors.fill: parent
+                    anchors.leftMargin: 14; anchors.rightMargin: 14
+                    verticalAlignment: TextInput.AlignVCenter
+                    clip: true
+                    color: Theme.fg
+                    font.pixelSize: 12
+                    Accessible.name: "Search Wallhaven"
+                    onAccepted: { Wallpapers.search(text); wallKeys.forceActiveFocus() }
+                    Keys.onEscapePressed: wallKeys.forceActiveFocus()
+                    Txt { anchors.verticalCenter: parent.verticalCenter; visible: searchBox.text === ""; text: "Search Wallhaven"; font.pixelSize: 12; color: Theme.fgDim }
+                }
+            }
+            IconButton {
+                anchors.verticalCenter: parent.verticalCenter
+                implicitWidth: 36; implicitHeight: 36
+                name: "public"; size: 20; filled: false
+                fill: Wallpapers.online ? Theme.primary : "transparent"
+                color: Wallpapers.online ? Theme.primaryFg : Theme.fg
+                onClicked: { Wallpapers.setOnline(!Wallpapers.online); wallKeys.forceActiveFocus() }
+            }
 
             // dark / light
             Rectangle {
@@ -123,7 +152,7 @@ View {
                 anchors.verticalCenter: parent.verticalCenter
                 implicitWidth: 36; implicitHeight: 36
                 name: "shuffle"; size: 20; filled: false
-                onClicked: { Wallpapers.random(); view.selectWall(Wallpapers.index) }
+                onClicked: view.shuffle()
             }
             IconButton {
                 anchors.verticalCenter: parent.verticalCenter
@@ -174,7 +203,8 @@ View {
         delegate: Item {
             id: card
             required property int index
-            readonly property string path: Wallpapers.files.length > 0 ? (Wallpapers.files[index % Wallpapers.files.length] ?? "") : ""
+            readonly property var item: view.wallCount > 0 ? Wallpapers.items[index % view.wallCount] : null
+            readonly property string path: Wallpapers.localPath(item)
             readonly property bool cur: path !== "" && path === Wallpapers.current
             readonly property bool sel: index === view.wallPos
             readonly property real dist: Math.min(1, Math.abs(index - view.wallPos))
@@ -196,7 +226,7 @@ View {
 
                 Image {
                     anchors.fill: parent
-                    source: card.path !== "" ? "file://" + card.path : ""
+                    source: Wallpapers.thumb(card.item)
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     smooth: true
@@ -237,7 +267,7 @@ View {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onPositionChanged: view.wallPos = card.index
-                onClicked: { view.wallPos = card.index; view.wallCenter(true); Wallpapers.apply(card.path) }
+                onClicked: { view.wallPos = card.index; view.wallCenter(true); Wallpapers.use(card.item) }
             }
         }
     }
@@ -456,7 +486,7 @@ View {
             Layout.fillWidth: true
             text: view.wallTune
                   ? Wallpapers.schemeLabel + "  ·  contrast " + Wallpapers.contrastLabel + "  ·  " + (Wallpapers.accent === "" ? "from wallpaper" : Wallpapers.accent)
-                  : (Wallpapers.files.length > 0 ? (view.wallSel + 1) + "/" + Wallpapers.files.length + "  ·  " + Wallpapers.baseName(Wallpapers.files[view.wallSel] ?? "") : "")
+                  : (view.wallCount > 0 ? (view.wallSel + 1) + "/" + view.wallCount + "  ·  " + Wallpapers.baseName(Wallpapers.localPath(Wallpapers.items[view.wallSel])) : "")
             font.pixelSize: 11
             color: Theme.fgDim
         }
@@ -470,8 +500,12 @@ View {
             readonly property var hints: view.wallTune
                 ? [["s", "scheme"], ["c", "contrast"], ["a", "accent"], ["m", "mode"], ["x", "reset"], ["t", "back"]]
                 : (Config.vimKeys
-                    ? [["h l", "move"], ["⏎", "apply"], ["t", "colors"], ["r", "random"], ["esc", "close"]]
-                    : [["← →", "move"], ["⏎", "apply"], ["t", "colors"], ["esc", "close"]])
+                    ? (Wallpapers.online
+                        ? [["h l", "move"], ["⏎", "apply"], ["/", "search"], ["r", "new"], ["f", "local"]]
+                        : [["h l", "move"], ["⏎", "apply"], ["t", "colors"], ["r", "random"], ["f", "online"]])
+                    : (Wallpapers.online
+                        ? [["← →", "move"], ["⏎", "apply"], ["/", "search"], ["r", "new"], ["f", "local"]]
+                        : [["← →", "move"], ["⏎", "apply"], ["t", "colors"], ["f", "online"], ["esc", "close"]]))
             readonly property string pending: (island.vimCount > 0 ? island.vimCount : "") + island.vimPending
 
             // vim count / pending key, shown as a highlighted cap while you type it
@@ -509,12 +543,12 @@ View {
 
     // empty state
     Column {
-        visible: Wallpapers.files.length === 0 && !view.wallTune
+        visible: view.wallCount === 0 && !view.wallTune
         anchors.horizontalCenter: parent.horizontalCenter
         y: 84
         spacing: 8
         Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "wallpaper"; size: 32; color: Theme.fgDim }
-        Txt { anchors.horizontalCenter: parent.horizontalCenter; text: "No images in " + Wallpapers.dir; font.pixelSize: 12; color: Theme.fgDim }
+        Txt { anchors.horizontalCenter: parent.horizontalCenter; text: !Wallpapers.online ? "No images in " + Wallpapers.dir : (Wallpapers.fetching ? "Searching…" : "No results"); font.pixelSize: 12; color: Theme.fgDim }
     }
 
     // ---- wallpaper strip ----
@@ -560,8 +594,12 @@ View {
         moveWall(d)
     }
     function wallApply() {
-        const f = Wallpapers.files[wallSel]
-        if (f) Wallpapers.apply(f)
+        Wallpapers.use(Wallpapers.items[wallSel])
+    }
+    function shuffle() {
+        if (Wallpapers.online) { Wallpapers.more(); return }
+        Wallpapers.random()
+        selectWall(Wallpapers.index)
     }
 
     // matugen panel helpers
@@ -582,7 +620,7 @@ View {
         const t = e.text
         const vim = Config.vimKeys
         const n = Math.max(1, island.vimCount)
-        const last = Wallpapers.files.length - 1
+        const last = view.wallCount - 1
         e.accepted = true
 
         if (ctrl && (k === Qt.Key_C || k === Qt.Key_BracketLeft)) { island.closeIsland(); return }
@@ -629,6 +667,9 @@ View {
             return
         }
         if (t === "t") { wallTune = true; island.vimReset(); return }
+        if (t === "f") { Wallpapers.setOnline(!Wallpapers.online); island.vimReset(); return }
+        if (t === "/" && Wallpapers.online) { searchBox.forceActiveFocus(); island.vimReset(); return }
+        if (t === "r" && Wallpapers.online) { Wallpapers.more(); island.vimReset(); return }
         if (!vim || t === "") return
 
         if (t >= "0" && t <= "9" && !(t === "0" && island.vimCount === 0)) { island.vimCount = island.vimCount * 10 + parseInt(t); return }
@@ -648,9 +689,9 @@ View {
         case "0": selectWall(0); break
         case "$": selectWall(last); break
         case "o": case "a": wallApply(); break
-        case "r": Wallpapers.random(); selectWall(Wallpapers.index); break
-        case "n": Wallpapers.next(); selectWall(Wallpapers.index); break
-        case "N": Wallpapers.prev(); selectWall(Wallpapers.index); break
+        case "r": shuffle(); break
+        case "n": if (!Wallpapers.online) { Wallpapers.next(); selectWall(Wallpapers.index) } break
+        case "N": if (!Wallpapers.online) { Wallpapers.prev(); selectWall(Wallpapers.index) } break
         case "m": Wallpapers.setMode(Wallpapers.mode === "dark" ? "light" : "dark"); break
         case "q": island.closeIsland(); break
         }

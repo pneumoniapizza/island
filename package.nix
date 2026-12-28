@@ -31,6 +31,7 @@ let
     cliphist        # clipboard history
     wl-clipboard    # wl-copy / wl-paste
     matugen         # wallpaper -> colour scheme
+    curl            # online wallpapers (Wallhaven)
   ] ++ extraRuntimeDeps;
 in
 stdenvNoCC.mkDerivation {

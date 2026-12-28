@@ -43,10 +43,112 @@ Singleton {
     property bool busy: false
     property string error: ""
 
-    readonly property int index: files.indexOf(current)
+    // ---- online (Wallhaven, SFW only) ----
+    property bool online: false
+    property var results: []          // [{ thumb, full }]
+    property string query: ""         // "" = random
+    readonly property bool fetching: searchProc.running
+    readonly property bool downloading: getProc.running
+
+    // what the switcher shows: local paths, or online results
+    readonly property var items: online ? results : files
+    readonly property int index: items.findIndex(i => localPath(i) === current)
     readonly property string status: error !== "" ? error
+                                   : downloading ? "Downloading…"
                                    : busy ? "Applying…"
+                                   : fetching ? "Searching Wallhaven…"
+                                   : online ? results.length + " from Wallhaven"
                                    : files.length + (files.length === 1 ? " image" : " images")
+
+    function localPath(item) {
+        if (!item) return ""
+        return typeof item === "string" ? item : dir + "/wallhaven/" + item.full.split("/").pop()
+    }
+    function thumb(item) {
+        if (!item) return ""
+        return typeof item === "string" ? "file://" + item : item.thumb
+    }
+    function use(item) {
+        if (!item) return
+        if (typeof item === "string") apply(item)
+        else download(item)
+    }
+
+    function setOnline(on) {
+        online = on
+        error = ""
+        if (!on) refresh()
+        else if (results.length === 0) search(query)
+    }
+
+    property bool _again: false
+    function search(q) {
+        if (q.trim() !== query) { query = q.trim(); _page = 1 }
+        error = ""
+        if (searchProc.running) { _again = true; return }
+        let url = "https://wallhaven.cc/api/v1/search?purity=100&categories=110&atleast=1920x1080&ratios=16x9,16x10"
+        url += query === "" ? "&sorting=random" : "&sorting=relevance&page=" + _page + "&q=" + encodeURIComponent(query)
+        searchProc.command = ["curl", "-fsS", "--max-time", "15", url]
+        searchProc.running = true
+    }
+    // new batch: random again, or the next page of a search
+    property int _page: 1
+    function more() {
+        if (query === "") { search(""); return }
+        if (searchProc.running) return
+        _page += 1
+        search(query)
+    }
+
+    Process {
+        id: searchProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (root._again || text === "") return
+                try {
+                    root.results = JSON.parse(text).data.map(d => ({ thumb: d.thumbs.large, full: d.path }))
+                } catch (e) { root.error = "Bad reply from Wallhaven" }
+            }
+        }
+        onExited: (code, status) => { if (code !== 0) root.error = "Wallhaven unreachable" }
+        onRunningChanged: {
+            if (running || !root._again) return
+            root._again = false
+            root.search(root.query)
+        }
+    }
+
+    // download once into <dir>/wallhaven, then apply like any local file
+    property var _nextGet: null
+    function download(item) {
+        error = ""
+        if (getProc.running) { _nextGet = item; return }
+        getProc.target = localPath(item)
+        getProc.command = ["sh", "-c",
+            "[ -s \"$2\" ] || { mkdir -p \"${2%/*}\" && curl -fsSL --max-time 60 -o \"$2.part\" \"$1\" && mv \"$2.part\" \"$2\"; }",
+            "sh", item.full, getProc.target]
+        getProc.running = true
+    }
+    Process {
+        id: getProc
+        property string target: ""
+        property bool ok: false
+        onExited: (code, status) => {
+            ok = code === 0
+            if (!ok) root.error = "Download failed"
+        }
+        onRunningChanged: {
+            if (running) return
+            if (root._nextGet) {
+                const n = root._nextGet
+                root._nextGet = null
+                root.download(n)
+            } else if (ok) {
+                root.apply(target)
+                root.refresh()
+            }
+        }
+    }
 
     function baseName(p) {
         if (!p) return ""
